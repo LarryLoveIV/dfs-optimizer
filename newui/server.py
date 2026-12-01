@@ -12,6 +12,7 @@ import io
 import json
 import math
 import os
+import re
 import sys
 import threading
 import time
@@ -392,7 +393,9 @@ class Session:
             return
         self.replaying = True
         skipped = []
-        norm = lambda o: str(o).replace(" · filled", "").replace(" · started", "").strip()
+        # Lobby labels carry live counts ("· 1375 contests") that change between saves.
+        norm = lambda o: re.sub(r" · [\d,]+ contests?$", "",
+                                str(o).replace(" · filled", "").replace(" · started", "").strip())
         try:
             for e in data.get("log", []):
                 try:

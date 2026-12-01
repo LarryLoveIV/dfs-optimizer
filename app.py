@@ -1944,7 +1944,21 @@ if dk_content is not None:
             # Three ways out of the pool: no projection at all, ruled out (O), or
             # projected at or below the floor. A player can hit more than one;
             # label by priority.
-            MIN_PROJECTION = 0.6
+            # Normally anyone projected 0.6 or less is dropped (third-stringers). On a special
+            # slate the user can keep them, and can even keep players projected 0.
+            drop_low = st.checkbox(
+                "Remove players projected 0.6 or less", value=True, key="drop_low_proj",
+                help="On by default: players projected at or below 0.6 points (including 0) "
+                     "are left out of the pool. Uncheck it on a special slate to keep them.")
+            if drop_low or "drop_zero_proj" not in st.session_state:
+                st.session_state["drop_zero_proj"] = True    # implied by the box above
+            drop_zero = st.checkbox(
+                "Remove players projected 0", key="drop_zero_proj",
+                disabled=drop_low,
+                help="Used when the box above is unchecked. Checked: only players projected "
+                     "exactly 0 are removed. Unchecked: they stay too. Players with no "
+                     "projection or ruled out (O) are always removed.")
+            MIN_PROJECTION = 0.6 if drop_low else 0.0
             no_proj = merged_df["ppg_projection"].isna()
             if "injury_status" in merged_df.columns:
                 is_out = (merged_df["injury_status"].astype(str).str.upper().str.strip()
@@ -1952,10 +1966,11 @@ if dk_content is not None:
             else:
                 is_out = pd.Series(False, index=merged_df.index)
             zero_proj = (merged_df["ppg_projection"].fillna(0).le(MIN_PROJECTION)
-                         & ~no_proj)
+                         & ~no_proj) if (drop_low or drop_zero) else pd.Series(False, index=merged_df.index)
 
             reason = pd.Series("", index=merged_df.index, dtype="object")
-            reason[zero_proj] = f"projected <= {MIN_PROJECTION:g}"
+            reason[zero_proj] = (f"projected <= {MIN_PROJECTION:g}" if MIN_PROJECTION
+                                 else "projected 0")
             reason[is_out] = "out (O)"
             reason[no_proj] = "no projection"
             drop_mask = no_proj | is_out | zero_proj
